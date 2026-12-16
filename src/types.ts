@@ -7,6 +7,7 @@ export interface EditEvent {
   d: number;
   i: string;
   kd: number | null; // délai depuis la dernière touche enfoncée ; null = aucune touche
+  c?: 1; // correction orthographique choisie dans une aide autorisée
 }
 /** Saisie suspendue (plein écran quitté, fenêtre inactive). */
 export interface SuspendEvent { k: 'sus'; s: number; t: number; r: string }
@@ -29,7 +30,7 @@ export interface Report {
   metrics: {
     typed: number; deleted: number; finalChars: number; words: number;
     activeMs: number; charsPerMinute: number; medianInterval: number;
-    deletionRatio: number; linearRatio: number; longPauses: number; absenceMs: number;
+    deletionRatio: number; linearRatio: number; longPauses: number; absenceMs: number; corrections: number;
   };
 }
 
@@ -44,4 +45,5 @@ export interface SubmissionRow {
   extra_minutes: number; text: string; last_seq: number; last_t: number; chain: string;
   last_seen: number; client_id: string; takeover_until: number; user_agent: string;
   incidents: number; report: string | null;
+  allow_menu: number; allow_spell: number; aids_ever: number;
 }

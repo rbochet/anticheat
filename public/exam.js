@@ -1,4 +1,5 @@
 import { applyEdit, countWords, diff } from './diff.js';
+import { createSpeller } from './spell.js';
 
 const $ = (id) => document.getElementById(id);
 const area = $('text');
@@ -17,6 +18,7 @@ let seq = 0;
 let caret = 0;
 let lastKey = -Infinity;
 let offset = null; // heure serveur - performance.now()
+let aids = { menu: false, spell: false }; // accordées par le professeur, étudiant par étudiant
 let busy = false, lastSync = 0, failures = 0, dirty = false;
 
 function read() {
@@ -83,6 +85,7 @@ async function sync(extra) {
 function absorb(s) {
   endsAt = s.endsAt;
   exam.startsAt = s.startsAt;
+  applyAids(s.aids);
   if (s.resync) {
     saved.pending = [];
     seq = s.lastSeq;
@@ -183,6 +186,7 @@ function done(s) {
   if (!first) return;
   $('status').hidden = true;
   $('subject').hidden = true;
+  applyAids({ menu: false, spell: false });
   $('save-name').hidden = true;
   if ($('confirm').open) $('confirm').close();
   saved.pending = [];
@@ -282,6 +286,8 @@ function startWriting(s) {
   caret = shadow.length;
   area.disabled = false;
   area.value = shadow;
+  applyAids(s.aids);
+  speller.render();
   $('save-name').hidden = true;
   $('status').hidden = false;
   for (const id of ['last', 'first']) $(id).disabled = true;
@@ -294,6 +300,38 @@ function restore() {
   area.value = shadow;
   const c = Math.min(caret, shadow.length);
   area.setSelectionRange(c, c);
+  speller.render();
+}
+
+/** Même règle que le serveur (src/rules.ts) : corriger un mot, pas en insérer plusieurs. */
+const fitsCorrection = ({ d, i }) => i.length <= Math.min(exam.maxCorrection, d + exam.maxInsert) && d <= exam.maxCorrection && !i.includes('\n');
+
+const speller = createSpeller({
+  area, mirror: $('mirror'), panel: $('spelling'), getText: () => shadow,
+  fits: (from, to) => fitsCorrection(diff(from, to)),
+  replace(start, end, word) {
+    if (!active || !aids.spell) return;
+    const value = shadow.slice(0, start) + word + shadow.slice(end);
+    const change = diff(shadow, value);
+    if (!fitsCorrection(change)) return;
+    emit({ k: 'e', ...change, kd: null, c: 1 });
+    shadow = value;
+    caret = start + word.length;
+    const top = area.scrollTop;
+    area.value = value;
+    area.focus();
+    area.setSelectionRange(caret, caret);
+    area.scrollTop = top;
+    speller.render();
+  },
+});
+function applyAids(next) {
+  if (!next) return;
+  const gained = writing() && ((next.menu && !aids.menu) || (next.spell && !aids.spell));
+  aids = next;
+  if (area.spellcheck !== aids.menu) area.spellcheck = aids.menu;
+  speller.setEnabled(aids.spell && ['writing', 'ended'].includes(phase));
+  if (gained && active) toast('Le professeur vous a accordé une aide à la correction.');
 }
 const refuse = (e, r, n, message) => { e.preventDefault(); if (r) incident(r, n); if (message) toast(message); };
 
@@ -313,6 +351,7 @@ area.addEventListener('beforeinput', (e) => {
   if (t === 'insertFromDrop' || t === 'deleteByDrag') return refuse(e, 'drop', e.data?.length ?? 0, 'Le glisser-déposer est désactivé.');
   if (t === 'deleteByCut') return refuse(e, 'cut', selected, 'Couper est désactivé.');
   if (selected > exam.maxDelete) return refuse(e, 'bulk_delete', selected, `Supprimez au plus ${exam.maxDelete} caractères à la fois.`);
+  if (t === 'insertReplacementText' && aids.menu) return; // contrôlé après coup, sur la modification réelle
   if ((e.data?.length ?? 0) > exam.maxInsert) return refuse(e, 'bulk_insert', e.data.length, 'Seule la frappe au clavier est acceptée.');
 });
 
@@ -320,7 +359,8 @@ area.addEventListener('input', (e) => {
   const value = area.value;
   if (value === shadow) return;
   const change = diff(shadow, value);
-  const bad = !active ? 'tamper' : !e.isTrusted ? 'untrusted' : change.i.length > exam.maxInsert ? 'bulk_insert' : change.d > exam.maxDelete ? 'bulk_delete' : null;
+  const correction = aids.menu && e.inputType === 'insertReplacementText' && fitsCorrection(change);
+  const bad = !active ? 'tamper' : !e.isTrusted ? 'untrusted' : correction ? null : change.i.length > exam.maxInsert ? 'bulk_insert' : change.d > exam.maxDelete ? 'bulk_delete' : null;
   if (bad) {
     restore();
     incident(bad, Math.max(change.i.length, change.d));
@@ -328,9 +368,10 @@ area.addEventListener('input', (e) => {
     return;
   }
   const kd = Math.round(performance.now() - lastKey);
-  emit({ k: 'e', ...change, kd: kd <= 1500 ? kd : null });
+  emit({ k: 'e', ...change, kd: !correction && kd <= 1500 ? kd : null, ...(correction ? { c: 1 } : {}) });
   shadow = value;
   caret = area.selectionStart;
+  speller.typed();
 });
 
 const writing = () => phase === 'writing';
@@ -340,7 +381,7 @@ document.addEventListener('cut', (e) => { if (writing()) refuse(e, 'cut', area.s
 document.addEventListener('dragstart', (e) => e.preventDefault(), true);
 document.addEventListener('dragover', (e) => e.preventDefault(), true);
 document.addEventListener('drop', (e) => { if (writing()) refuse(e, 'drop', e.dataTransfer?.getData('text').length ?? 0, 'Le glisser-déposer est désactivé.'); else e.preventDefault(); }, true);
-document.addEventListener('contextmenu', (e) => { if (writing()) e.preventDefault(); }, true);
+document.addEventListener('contextmenu', (e) => { if (writing() && !(aids.menu && e.target === area)) e.preventDefault(); }, true);
 document.addEventListener('keydown', (e) => {
   if (writing() && (e.ctrlKey || e.metaKey) && !e.altKey && ['p', 's', 'f', 'g'].includes(e.key.toLowerCase())) e.preventDefault();
 }, true);

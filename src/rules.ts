@@ -1,6 +1,13 @@
 /** Limites appliquées par le serveur ; la page étudiant applique les mêmes (public/exam.js). */
 export const MAX_INSERT = 4; // une touche, un accent composé ou un emoji
 export const MAX_DELETE = 200; // évite aussi la perte accidentelle de toute la copie
+/**
+ * Correction proposée par une aide autorisée : elle peut remplacer la fin d'un
+ * mot, mais pas compléter longuement ni insérer une phrase.
+ */
+export const MAX_CORRECTION = 24;
+export const fitsCorrection = (d: number, i: string): boolean =>
+  i.length <= Math.min(MAX_CORRECTION, d + MAX_INSERT) && d <= MAX_CORRECTION && !i.includes('\n');
 export const CLOCK_TOLERANCE = 5_000;
 export const END_TOLERANCE = 3_000;
 /** Après la fin, délai pendant lequel des frappes faites avant la fin peuvent encore arriver. */

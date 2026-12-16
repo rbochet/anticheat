@@ -2,12 +2,14 @@ import { randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto
 import type { DatabaseSync } from 'node:sqlite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import cookie from '@fastify/cookie';
 import type { ExamRow, SubmissionRow } from './types.ts';
-import { countWords, similarities, type Pair } from './analysis.ts';
+import { countWords, similarities, withSimilar, type Pair, type Similar } from './analysis.ts';
+import { renderPdf, type PdfMode } from './pdf-job.ts';
 import { effectiveEnd, Journal, sha256 } from './journal.ts';
-import { INCIDENT_LABELS, LATE_DELIVERY, MAX_DELETE, MAX_INSERT, SUSPEND_LABELS } from './rules.ts';
+import { INCIDENT_LABELS, LATE_DELIVERY, MAX_CORRECTION, MAX_DELETE, MAX_INSERT, SUSPEND_LABELS } from './rules.ts';
 
 export interface Options { db: DatabaseSync; adminPassword: string; secureCookies: boolean; trustProxy: boolean; logger?: boolean }
 
@@ -35,21 +37,22 @@ export async function buildApp(opt: Options): Promise<FastifyInstance & { sweep:
   await app.register(cookie);
 
   // Quelques fichiers fixes, chargés en mémoire : aucun chemin n'est construit à partir de l'URL.
-  const types: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+  const types: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.aff': 'text/plain; charset=utf-8', '.dic': 'text/plain; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
   const files = new Map(readdirSync(PUBLIC).filter((f) => extname(f) in types).map((f) => {
     const body = readFileSync(join(PUBLIC, f));
-    return [f, { body, type: types[extname(f)]!, etag: `"${sha256(body.toString()).slice(0, 20)}"` }] as const;
+    return [f, { body, gzip: gzipSync(body), type: types[extname(f)]!, etag: `"${sha256(body.toString()).slice(0, 20)}"` }] as const;
   }));
   const sendFile = (req: FastifyRequest, reply: FastifyReply, name: string) => {
     const f = files.get(name);
     if (!f) throw new HttpError(404, 'not_found', 'Page introuvable.');
     reply.header('cache-control', 'no-cache').header('etag', f.etag);
     if (req.headers['if-none-match'] === f.etag) return reply.code(304).send();
-    return reply.type(f.type).send(f.body);
+    reply.type(f.type).header('vary', 'accept-encoding');
+    return /\bgzip\b/.test(req.headers['accept-encoding'] ?? '') ? reply.header('content-encoding', 'gzip').send(f.gzip) : reply.send(f.body);
   };
 
   app.addHook('onSend', async (req, reply) => {
-    reply.header('content-security-policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+    reply.header('content-security-policy', "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
     reply.header('x-content-type-options', 'nosniff');
     reply.header('referrer-policy', 'no-referrer');
     reply.header('x-robots-tag', 'noindex, nofollow');
@@ -93,11 +96,12 @@ export async function buildApp(opt: Options): Promise<FastifyInstance & { sweep:
   // ======================= Étudiant =======================
   const publicExam = (e: ExamRow) => ({
     name: e.name, startsAt: e.starts_at, endsAt: e.ends_at, instructions: e.instructions,
-    retentionDays: e.retention_days, now: Date.now(), maxInsert: MAX_INSERT, maxDelete: MAX_DELETE,
+    retentionDays: e.retention_days, now: Date.now(), maxInsert: MAX_INSERT, maxDelete: MAX_DELETE, maxCorrection: MAX_CORRECTION,
   });
   const state = (e: ExamRow, s: SubmissionRow) => ({
     now: Date.now(), startsAt: e.starts_at, endsAt: effectiveEnd(e, s), status: s.status,
     firstName: s.first_name, lastName: s.last_name, lastSeq: s.last_seq,
+    aids: { menu: !!s.allow_menu, spell: !!s.allow_spell },
     ...(s.status === 'submitted' ? { receipt: s.chain.slice(0, 12), submittedAt: s.submitted_at, closedBy: s.closed_by } : {}),
   });
   const student = (req: FastifyRequest): { exam: ExamRow; sub: SubmissionRow } => {
@@ -299,15 +303,19 @@ export async function buildApp(opt: Options): Promise<FastifyInstance & { sweep:
       pairCache.set(exam.id, { key, pairs });
       return pairs;
     };
+    const similarTo = (id: number, pairs: Pair[]): Similar[] => pairs.filter((p) => p.a === id || p.b === id).map((p) => {
+      const other = journal.submission(p.a === id ? p.b : p.a);
+      return { id: other?.id ?? 0, name: other ? `${other.last_name} ${other.first_name}` : '', shared: p.shared, ratio: p.ratio, excerpt: p.excerpt };
+    });
     const summary = (exam: ExamRow, s: SubmissionRow, pairs: Pair[]) => {
       const report = s.status === 'submitted' && s.begun_at ? journal.report(exam, s) : null;
-      const similar = pairs.some((p) => p.a === s.id || p.b === s.id);
+      const full = report && withSimilar(report, similarTo(s.id, pairs));
       return {
         id: s.id, firstName: s.first_name, lastName: s.last_name, status: s.status, closedBy: s.closed_by,
         online: s.status !== 'submitted' && Date.now() - s.last_seen < ONLINE_MS, begunAt: s.begun_at, submittedAt: s.submitted_at,
-        extraMinutes: s.extra_minutes, takeover: s.takeover_until > Date.now(), words: countWords(s.text), incidents: s.incidents,
-        level: report ? (report.level === 'ok' && similar ? 'review' : report.level) : null,
-        reasons: report ? [...report.signals.filter((x) => x.level === 'strong' || x.level === 'review').map((x) => x.title), ...(similar ? ['Passages communs avec une autre copie'] : [])] : [],
+        extraMinutes: s.extra_minutes, allowMenu: !!s.allow_menu, allowSpell: !!s.allow_spell, takeover: s.takeover_until > Date.now(), words: countWords(s.text), incidents: s.incidents,
+        level: full?.level ?? null,
+        reasons: full ? full.signals.filter((x) => x.level === 'strong' || x.level === 'review').map((x) => x.title) : [],
         absenceMs: report?.metrics.absenceMs ?? null,
       };
     };
@@ -343,32 +351,43 @@ export async function buildApp(opt: Options): Promise<FastifyInstance & { sweep:
       return '﻿' + lines.map((l) => l.map(cell).join(';')).join('\r\n');
     });
 
-    const detail = (exam: ExamRow, s: SubmissionRow, withEvents: boolean) => {
-      const subs = allSubs(exam.id);
-      const pairs = examPairs(exam, subs);
-      const { events, serverEvents, intact } = journal.read(s);
-      const names = new Map(subs.map((x) => [x.id, `${x.last_name} ${x.first_name}`]));
-      return {
-        ...summary(exam, s, pairs), text: s.text, endsAt: effectiveEnd(exam, s), userAgent: s.user_agent,
-        chain: s.chain, intact, report: journal.report(exam, s),
-        similar: pairs.filter((p) => p.a === s.id || p.b === s.id).map((p) => {
-          const other = p.a === s.id ? p.b : p.a;
-          return { id: other, name: names.get(other), shared: p.shared, ratio: p.ratio, excerpt: p.excerpt };
-        }),
-        ...(withEvents ? { events, serverEvents } : {}),
-      };
-    };
-    const labels = { incidents: INCIDENT_LABELS, suspensions: SUSPEND_LABELS };
-
     admin.get('/submissions/:id', async (req) => {
       const s = subById((req.params as { id: string }).id);
       const exam = examById(s.exam_id);
-      return { exam: examView(exam), labels, submission: detail(exam, s, true) };
+      const pairs = examPairs(exam, allSubs(exam.id));
+      const { events, serverEvents, intact } = journal.read(s);
+      const report = journal.report(exam, s);
+      return {
+        exam: examView(exam), labels: { incidents: INCIDENT_LABELS, suspensions: SUSPEND_LABELS },
+        submission: {
+          ...summary(exam, s, pairs), text: s.text, endsAt: effectiveEnd(exam, s), userAgent: s.user_agent,
+          chain: s.chain, intact, report: { ...report, ...withSimilar(report, similarTo(s.id, pairs)) }, events, serverEvents,
+        },
+      };
     });
-    /** Toutes les copies d'une épreuve, pour l'impression. */
-    admin.get('/exams/:id/print', async (req) => {
+
+    const sendPdf = async (reply: FastifyReply, exam: ExamRow, subs: SubmissionRow[], mode: PdfMode, title: string) => {
+      const pairs = examPairs(exam, allSubs(exam.id));
+      const pdf = await renderPdf({ dbPath: db.location()!, examId: exam.id, mode, copies: subs.map((s) => ({ id: s.id, similar: similarTo(s.id, pairs) })) });
+      const name = `${title}.pdf`.replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ').replace(/\s+/g, ' ').slice(-180);
+      const ascii = name.normalize('NFD').replace(/[^\x20-\x7e]/g, '');
+      return reply.type('application/pdf')
+        .header('content-disposition', `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}`)
+        .send(pdf);
+    };
+    for (const [file, mode, label] of [['copie', 'full', 'rapport et copie'], ['rapport', 'report', 'rapport']] as const) {
+      admin.get(`/submissions/:id/${file}.pdf`, async (req, reply) => {
+        const s = subById((req.params as { id: string }).id);
+        if (!s.begun_at) throw new HttpError(409, 'empty', 'L’étudiant n’a pas commencé l’épreuve.');
+        const exam = examById(s.exam_id);
+        return sendPdf(reply, exam, [s], mode, `${exam.name} - ${s.last_name} ${s.first_name} - ${label}`);
+      });
+    }
+    admin.get('/exams/:id/copies.pdf', async (req, reply) => {
       const exam = examById((req.params as { id: string }).id);
-      return { exam: examView(exam), labels, submissions: allSubs(exam.id).filter((s) => s.begun_at).map((s) => detail(exam, s, false)) };
+      const subs = allSubs(exam.id).filter((s) => s.begun_at);
+      if (!subs.length) throw new HttpError(409, 'empty', 'Aucune copie à télécharger pour le moment.');
+      return sendPdf(reply, exam, subs, 'full', `${exam.name} - rapports et copies`);
     });
 
     admin.post('/submissions/:id/:action', async (req) => {
@@ -377,10 +396,13 @@ export async function buildApp(opt: Options): Promise<FastifyInstance & { sweep:
       const exam = examById(s.exam_id);
       if (action === 'takeover') {
         db.prepare('UPDATE submissions SET takeover_until = ? WHERE id = ?').run(Date.now() + 10 * MIN, s.id);
-      } else if (action === 'extra') {
-        const m = Math.round(Number((req.body as Record<string, unknown>)?.minutes));
+      } else if (action === 'settings') {
+        const b = (req.body ?? {}) as Record<string, unknown>;
+        const m = Math.round(Number(b.extraMinutes));
         if (!(m >= 0 && m <= 600)) throw new HttpError(400, 'minutes', 'Indiquez un nombre de minutes entre 0 et 600.');
-        db.prepare('UPDATE submissions SET extra_minutes = ?, report = NULL WHERE id = ?').run(m, s.id);
+        const menu = b.allowMenu === true ? 1 : 0, spell = b.allowSpell === true ? 1 : 0;
+        db.prepare('UPDATE submissions SET extra_minutes = ?, allow_menu = ?, allow_spell = ?, aids_ever = MAX(aids_ever, ?), report = NULL WHERE id = ?')
+          .run(m, menu, spell, menu | spell, s.id);
         reopenAuto(exam.id);
       } else if (action === 'reopen') {
         if (s.status !== 'submitted') throw new HttpError(409, 'not_submitted', 'Cette copie n’est pas rendue.');

@@ -28,9 +28,13 @@
   <button id="help-open" type="button">Aide</button>
 </header>
 <main>
-  <aside id="subject" hidden><h2>Sujet</h2><div id="subject-text"></div></aside>
+  <aside id="side">
+    <section id="subject" hidden><h2>Sujet</h2><div id="subject-text"></div></section>
+    <section id="spelling" hidden aria-label="Correcteur anglais"><h2>Correcteur anglais</h2><div class="spell-body" aria-live="polite"></div></section>
+  </aside>
   <div id="sheet">
-    <textarea id="text" aria-label="Votre copie" disabled readonly spellcheck="false" autocomplete="off" autocorrect="off"
+    <div id="mirror" aria-hidden="true" hidden></div>
+    <textarea id="text" lang="" aria-label="Votre copie" disabled readonly spellcheck="false" autocomplete="off" autocorrect="off"
       autocapitalize="off" writingsuggestions="false" data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false" data-lt-active="false"></textarea>
     <section id="veil" aria-live="polite">
       <div class="card">

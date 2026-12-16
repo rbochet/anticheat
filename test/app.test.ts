@@ -146,8 +146,49 @@ test('clôture automatique, frappes tardives et tiers-temps', async () => {
   assert.equal(late.body.resync, true); // frappe postérieure à la fin : refusée
   db.prepare('UPDATE exams SET ends_at = ? WHERE id = ?').run(t + 50, e.id);
   assert.equal((await st.call('/sync', { events: [{ k: 'e', s: 4, t, p: 3, d: 0, i: 'd', kd: 1 }] })).body.lastSeq, 4);
-  await admin('POST', `/submissions/${(await one(e.id)).id}/extra`, { minutes: 20 });
+  await admin('POST', `/submissions/${(await one(e.id)).id}/settings`, { extraMinutes: 20 });
   assert.equal((await one(e.id)).status, 'writing');
+});
+
+test('aides accordées étudiant par étudiant', async () => {
+  const e = await newExam(Date.now() - H, Date.now() + H);
+  const a = await ready(e), b = await ready(e, 'Martin', 'Paul');
+  const word = type('I recieve responsability', Date.now());
+  await a.call('/sync', { events: word }); await b.call('/sync', { events: word });
+  const fix = [{ k: 'e', s: 25, t: Date.now(), p: 2, d: 7, i: 'received it', kd: null, c: 1 }];
+  assert.equal((await a.call('/sync', { events: fix })).body.resync, true); // pas encore autorisé
+  const id = (await admin('GET', `/exams/${e.id}`)).body.submissions.find((s: { lastName: string }) => s.lastName === 'Durand').id;
+  assert.equal((await admin('POST', `/submissions/${id}/settings`, { extraMinutes: 0, allowSpell: true })).status, 200);
+  assert.deepEqual((await a.call('/sync', { events: [] })).body.aids, { menu: false, spell: true });
+  assert.deepEqual((await b.call('/sync', { events: [] })).body.aids, { menu: false, spell: false });
+  assert.equal((await a.call('/sync', { events: fix })).body.lastSeq, 25);
+  assert.equal((await b.call('/sync', { events: fix })).body.resync, true);
+  const paste = await a.call('/sync', { events: [{ k: 'e', s: 26, t: Date.now(), p: 0, d: 0, i: 'une phrase entière', kd: null, c: 1 }] });
+  assert.equal(paste.body.resync, true); // une correction ne peut pas servir à coller
+  await admin('POST', `/submissions/${id}/settings`, { extraMinutes: 0 }); // retrait : les corrections déjà faites passent encore
+  assert.equal((await a.call('/sync', { events: [{ k: 'e', s: 26, t: Date.now(), p: 0, d: 1, i: 'We', kd: null, c: 1 }] })).body.lastSeq, 26);
+  const d = (await admin('GET', `/submissions/${id}`)).body.submission;
+  assert.equal(d.report.metrics.corrections, 2);
+  assert.equal(d.intact, true);
+});
+
+test('PDF : copie avec rapport, rapport seul, ensemble', async () => {
+  const e = await newExam(Date.now() - H, Date.now() + H);
+  assert.equal((await admin('GET', `/exams/${e.id}/copies.pdf`)).status, 409);
+  const a = await ready(e, 'Lefèvre', 'Zoé'), b = await ready(e, 'Martin', 'Paul');
+  await a.call('/sync', { events: type('Œuvre → été', Date.now()) });
+  await b.call('/sync', { events: type('Bonjour', Date.now()) });
+  const id = (await admin('GET', `/exams/${e.id}`)).body.submissions[0].id;
+  const pages: number[] = [];
+  for (const url of [`/submissions/${id}/copie.pdf`, `/submissions/${id}/rapport.pdf`, `/exams/${e.id}/copies.pdf`]) {
+    const r = await app.inject({ url: `/api/admin${url}`, headers: { cookie } });
+    assert.equal(r.statusCode, 200, r.body.slice(0, 200));
+    assert.ok(r.rawPayload.subarray(0, 5).toString() === '%PDF-');
+    assert.match(r.headers['content-disposition'] as string, /^attachment/);
+    pages.push(r.rawPayload.toString('latin1').match(/\/Type \/Page\b/g)!.length);
+    assert.equal((await app.inject(`/api/admin${url}`)).statusCode, 401);
+  }
+  assert.deepEqual(pages, [2, 1, 4]);
 });
 
 test('purge, suppression et CSV', async () => {

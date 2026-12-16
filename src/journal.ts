@@ -3,10 +3,12 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { ClientEvent, ExamRow, Report, ServerEvent, SubmissionRow } from './types.ts';
 import { analyse, applyEdit } from './analysis.ts';
 import { tx } from './db.ts';
-import { CLOCK_TOLERANCE, END_TOLERANCE, INCIDENT_LABELS, MAX_DELETE, MAX_INSERT, SUSPEND_LABELS } from './rules.ts';
+import { CLOCK_TOLERANCE, END_TOLERANCE, fitsCorrection, INCIDENT_LABELS, MAX_DELETE, MAX_INSERT, SUSPEND_LABELS } from './rules.ts';
 
 export const sha256 = (s: string): string => createHash('sha256').update(s).digest('hex');
 export const effectiveEnd = (exam: ExamRow, sub: SubmissionRow): number => exam.ends_at + sub.extra_minutes * 60_000;
+
+export const closedAt = (exam: ExamRow, sub: SubmissionRow): number => sub.submitted_at ?? Math.min(Date.now(), effectiveEnd(exam, sub));
 
 const isInt = (x: unknown): x is number => typeof x === 'number' && Number.isSafeInteger(x) && x >= 0;
 
@@ -18,7 +20,7 @@ function parseEvent(raw: unknown): ClientEvent | null {
   const { s, t } = e as { s: number; t: number };
   if (e.k === 'e') {
     if (!isInt(e.p) || !isInt(e.d) || typeof e.i !== 'string') return null;
-    return { k: 'e', s, t, p: e.p, d: e.d, i: e.i, kd: isInt(e.kd) ? e.kd : null };
+    return { k: 'e', s, t, p: e.p, d: e.d, i: e.i, kd: isInt(e.kd) ? e.kd : null, ...(e.c === 1 ? { c: 1 as const } : {}) };
   }
   if (e.k === 'sus') return typeof e.r === 'string' && e.r in SUSPEND_LABELS ? { k: 'sus', s, t, r: e.r } : null;
   if (e.k === 'res') return { k: 'res', s, t };
@@ -58,7 +60,9 @@ export class Journal {
         if (e.t > now + CLOCK_TOLERANCE) { clock = true; e.t = now; }
         e.t = Math.max(e.t, lastT);
         if (e.k === 'e') {
-          const valid = e.i.length <= MAX_INSERT && e.d <= MAX_DELETE && e.i.length + e.d > 0
+          // Une autorisation retirée reste valable pour les corrections déjà faites et pas encore reçues.
+          const size = e.c ? !!sub.aids_ever && fitsCorrection(e.d, e.i) : e.i.length <= MAX_INSERT;
+          const valid = size && e.d <= MAX_DELETE && e.i.length + e.d > 0
             && e.p + e.d <= text.length && e.t >= sub.begun_at! && e.t <= end + END_TOLERANCE;
           if (!valid) { ok = false; refused = Math.max(refused, e.i.length, 1); break; }
           text = applyEdit(text, e);
@@ -116,8 +120,7 @@ export class Journal {
   report(exam: ExamRow, sub: SubmissionRow): Report {
     if (sub.report) return JSON.parse(sub.report) as Report;
     const { events, serverEvents } = this.read(sub);
-    const closedAt = sub.submitted_at ?? Math.min(Date.now(), effectiveEnd(exam, sub));
-    const report = analyse(events, serverEvents, closedAt);
+    const report = analyse(events, serverEvents, closedAt(exam, sub));
     if (sub.status === 'submitted') {
       this.db.prepare('UPDATE submissions SET report = ? WHERE id = ?').run(JSON.stringify(report), sub.id);
     }

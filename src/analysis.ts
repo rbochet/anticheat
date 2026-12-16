@@ -60,12 +60,13 @@ export function analyse(events: ClientEvent[], serverEvents: ServerEvent[], clos
 
   // --- Mesures générales ----------------------------------------------------
   let text = '';
-  let typed = 0, deleted = 0, atEnd = 0, noKey = 0, activeMs = 0, longPauses = 0;
+  let typed = 0, deleted = 0, atEnd = 0, noKey = 0, activeMs = 0, longPauses = 0, corrections = 0;
   let prev: EditEvent | null = null;
   // Intervalles entre frappes, hors touche maintenue enfoncée (répétition automatique).
   const gaps: { t: number; dt: number }[] = [];
   for (const e of edits) {
-    if (e.i) {
+    if (e.c) corrections++; // choisie dans une aide, pas frappée
+    if (e.i && !e.c) {
       typed += e.i.length;
       if (e.p >= text.trimEnd().length) atEnd += e.i.length;
       if (e.kd === null) noKey++;
@@ -75,7 +76,7 @@ export function analyse(events: ClientEvent[], serverEvents: ServerEvent[], clos
       const dt = e.t - prev.t;
       if (dt < 5000) activeMs += dt;
       else longPauses++;
-      if (e.i && prev.i && e.i !== prev.i && dt < 2000) gaps.push({ t: e.t, dt });
+      if (e.i && prev.i && !e.c && !prev.c && e.i !== prev.i && dt < 2000) gaps.push({ t: e.t, dt });
     }
     text = applyEdit(text, e);
     prev = e;
@@ -204,9 +205,22 @@ export function analyse(events: ClientEvent[], serverEvents: ServerEvent[], clos
       typed, deleted, finalChars: text.length, words, activeMs,
       charsPerMinute: activeMs > 0 ? Math.round(typed / (activeMs / 60_000)) : 0,
       medianInterval: Math.round(median(gaps.map((g) => g.dt))),
-      deletionRatio, linearRatio, longPauses, absenceMs,
+      deletionRatio, linearRatio, longPauses, absenceMs, corrections,
     },
   };
+}
+
+export interface Similar { id: number; name: string; shared: number; ratio: number; excerpt: string }
+
+/** Ajoute au rapport les passages communs avec d'autres copies. */
+export function withSimilar(report: Report, similar: Similar[]): { level: Level; signals: Signal[] } {
+  if (!similar.length) return { level: report.level, signals: report.signals };
+  const extra = similar.map((p): Signal => ({
+    level: 'review', title: `Passages communs avec la copie de ${p.name}`,
+    detail: `${p.shared} suites de 7 mots identiques, soit ${pct(p.ratio)} de la plus courte des deux copies. Exemple : « ${p.excerpt} ».`,
+  }));
+  const signals = [...report.signals, ...extra].sort((a, b) => RANK[b.level] - RANK[a.level]);
+  return { level: report.level === 'ok' ? 'review' : report.level, signals };
 }
 
 export interface Pair { a: number; b: number; shared: number; ratio: number; excerpt: string }

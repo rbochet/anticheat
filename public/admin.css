@@ -3,6 +3,7 @@
 .top > :first-child { flex: 1 1 18rem; min-width: 0; }
 h1 { font-size: 1.625rem; line-height: 1.25; overflow-wrap: anywhere; }
 h2 { font-size: 1.125rem; margin: 2rem 0 .75rem; }
+dialog h2 { margin-top: 0; }
 a { color: var(--accent); }
 .back { display: inline-block; margin-bottom: .5rem; font-size: .9375rem; }
 .login { max-width: 22rem; margin: 16vh auto 0; display: grid; gap: 1rem; }
@@ -20,6 +21,8 @@ td.num, th.num { text-align: right; }
 td a { font-weight: 550; }
 td small { display: block; color: var(--ink-2); }
 td button { min-height: 2rem; padding: .15rem .6rem; font-size: .875rem; }
+.settings { display: grid; gap: 1rem; margin-top: 1rem; }
+.check { display: flex; gap: .6rem; align-items: flex-start; } .check input { width: 1.15rem; height: 1.15rem; margin: .15rem 0 0; flex: none; accent-color: var(--accent); } .check .hint { display: block; }
 .link { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .75rem 1rem; background: var(--accent-soft); border-radius: 8px; }
 .link code { flex: 1 1 18rem; font-size: 1rem; overflow-wrap: anywhere; user-select: all; }
 .level { display: inline-flex; align-items: center; gap: .35rem; padding: .1rem .55rem; border-radius: 4px; font-size: .875rem; font-weight: 600; white-space: nowrap; }
@@ -40,13 +43,12 @@ td button { min-height: 2rem; padding: .15rem .6rem; font-size: .875rem; }
 .legend { display: flex; flex-wrap: wrap; gap: 1.25rem; font-size: .8125rem; color: var(--ink-2); margin-top: .5rem; } .legend i { display: inline-block; width: .8rem; height: .8rem; margin-right: .35rem; vertical-align: -1px; }
 .empty { padding: 2rem 1rem; text-align: center; color: var(--ink-2); }
 details summary { cursor: pointer; font-weight: 550; margin: 1rem 0 .5rem; }
-.sheet + .sheet { margin-top: 3rem; border-top: 2px solid var(--ink); padding-top: 2rem; }
 #app .doc { max-width: 56rem; } #app .doc table { border: 1px solid var(--line); }
 .doc .toc { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; padding: 0; list-style: none; margin-top: 1rem; }
 .message { display: grid; gap: .75rem; justify-items: start; } .message pre { margin: 0; width: 100%; white-space: pre-wrap; font: inherit; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; }
 @media print {
   body { background: none; font-size: 11pt; } #app { max-width: none; padding: 0; } .noprint { display: none !important; }
-  .panel { border: 0; padding: 0; } .sheet + .sheet { break-before: page; border: 0; margin: 0; padding: 0; } .signals li { break-inside: avoid; }
+  .panel { border: 0; padding: 0; } .signals li { break-inside: avoid; }
   * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
 @media (max-width: 40rem) { .signals li { grid-template-columns: 1fr; gap: .25rem; } }

@@ -45,6 +45,11 @@ export function openDb(dir: string): DatabaseSync {
     CREATE INDEX IF NOT EXISTS server_events_by_submission ON server_events (submission_id, id);
     CREATE TABLE IF NOT EXISTS admin_sessions (token_hash TEXT PRIMARY KEY, expires_at INTEGER NOT NULL);
   `);
+  // Colonnes ajoutées après la première version.
+  const columns = new Set((db.prepare('PRAGMA table_info(submissions)').all() as { name: string }[]).map((c) => c.name));
+  for (const c of ['allow_menu', 'allow_spell', 'aids_ever']) {
+    if (!columns.has(c)) db.exec(`ALTER TABLE submissions ADD COLUMN ${c} INTEGER NOT NULL DEFAULT 0; UPDATE submissions SET report = NULL`);
+  }
   return db;
 }
 

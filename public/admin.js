@@ -57,6 +57,42 @@ function ask(title, text, label, run, field) {
   dialog.showModal();
 }
 
+function pdfButton(label, path) {
+  const b = h('button', { class: 'noprint', onclick: async () => {
+    b.disabled = true;
+    b.textContent = 'Préparation du PDF…';
+    try {
+      const res = await fetch(`/api/admin${path}`);
+      if (res.status === 401) return login();
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.message ?? 'Le PDF n’a pas pu être créé.');
+      const name = decodeURIComponent(/filename\*=UTF-8''([^;]+)/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'copie.pdf');
+      const url = URL.createObjectURL(await res.blob());
+      h('a', { href: url, download: name }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (e) { notice(e.message); } finally { b.disabled = false; b.textContent = label; }
+  } }, label);
+  return b;
+}
+function notice(text) {
+  dialog.replaceChildren(h('p', {}, text), h('div', { class: 'actions' }, h('button', { class: 'primary', onclick: () => dialog.close() }, 'Fermer')));
+  dialog.showModal();
+}
+
+/** Aménagements propres à un étudiant. */
+function settings(x, who, reload) {
+  const minutes = h('input', { type: 'number', min: 0, max: 600, required: true, value: x.extraMinutes });
+  const menu = h('input', { type: 'checkbox', checked: x.allowMenu });
+  const spell = h('input', { type: 'checkbox', checked: x.allowSpell });
+  const fields = h('div', { class: 'settings' },
+    h('label', {}, 'Minutes ajoutées à la fin de l’épreuve', minutes),
+    h('label', { class: 'check' }, menu, h('span', {}, 'Clic droit et correcteur du navigateur', h('span', { class: 'hint' }, 'Souligne les fautes et propose des corrections au clic droit, dans les langues installées sur l’ordinateur.'))),
+    h('label', { class: 'check' }, spell, h('span', {}, 'Correcteur anglais intégré', h('span', { class: 'hint' }, 'Souligne les fautes en rouge et propose des mots dans le panneau latéral.'))));
+  ask(`Aménagements de ${who}`, 'Les changements s’appliquent en quelques secondes, même pendant l’épreuve.', 'Enregistrer', async () => {
+    await api(`/submissions/${x.id}/settings`, 'POST', { extraMinutes: Number(minutes.value), allowMenu: menu.checked, allowSpell: spell.checked });
+    await reload();
+  }, fields);
+}
+
 // ---------------------------------------------------------------- Connexion
 function login() {
   clearInterval(poll);
@@ -136,7 +172,7 @@ async function examPage(id) {
   const body = h('tbody');
   const counts = h('p', { class: 'muted' });
   const empty = h('div', { class: 'empty' }, 'Personne n’a encore ouvert l’épreuve. Partagez le lien ci-dessus.');
-  const table = h('table', {}, h('thead', {}, h('tr', {}, ['Étudiant', 'État', 'Authenticité'].map((x) => h('th', {}, x)), h('th', { class: 'num' }, 'Mots'), h('th', { class: 'num' }, 'Incidents'), h('th', {}, 'Temps ajouté'), h('th', {}, ''))), body);
+  const table = h('table', {}, h('thead', {}, h('tr', {}, ['Étudiant', 'État', 'Authenticité'].map((x) => h('th', {}, x)), h('th', { class: 'num' }, 'Mots'), h('th', { class: 'num' }, 'Incidents'), h('th', {}, 'Aménagements'), h('th', {}, ''))), body);
   let exam;
   const load = async () => {
     const data = await api(`/exams/${id}`);
@@ -159,7 +195,7 @@ async function examPage(id) {
       h('div', {}, h('h1', {}, exam.name), h('p', { class: 'muted' }, `${date(exam.startsAt)}, ${time(exam.startsAt)} – ${time(exam.endsAt)}`)),
       h('a', { class: 'button', href: `#/modifier/${id}` }, 'Modifier'),
       h('a', { class: 'button', href: `/api/admin/exams/${id}/export.csv` }, 'Exporter en CSV'),
-      h('a', { class: 'button', href: `#/imprimer/${id}` }, 'Imprimer ou PDF'),
+      pdfButton('Télécharger les copies (PDF)', `/exams/${id}/copies.pdf`),
       h('button', { class: 'danger', onclick: () => ask('Supprimer cette épreuve ?', 'Toutes les copies et leurs rapports seront effacés définitivement.', 'Supprimer définitivement', async () => { await api(`/exams/${id}`, 'DELETE'); location.hash = '#/'; }) }, 'Supprimer')),
     h('div', { class: 'link' }, h('code', {}, url), copy),
     h('p', { class: 'muted', style: 'margin-top:.5rem; font-size:.9375rem' }, 'À consulter : ', h('a', { href: '#/aide' }, 'documentation de surveillance'), ' et ', h('a', { href: '/aide', target: '_blank' }, 'aide destinée aux étudiants'), '.'),
@@ -170,14 +206,13 @@ async function examPage(id) {
 function row(x, reload) {
   const who = `${x.firstName} ${x.lastName}`;
   const act = (action, body) => async () => { await api(`/submissions/${x.id}/${action}`, 'POST', body); await reload(); };
-  const extra = () => ask(`Temps ajouté pour ${who}`, 'Nombre total de minutes ajoutées à la fin de l’épreuve. Un tiers-temps sur 3 heures correspond à 60 minutes.', 'Enregistrer',
-    async (v) => { await api(`/submissions/${x.id}/extra`, 'POST', { minutes: Number(v) }); await reload(); }, h('input', { type: 'number', min: 0, max: 600, value: x.extraMinutes, style: 'margin-top:.75rem', 'aria-label': 'Minutes' }));
+  const given = [x.extraMinutes && `+ ${x.extraMinutes} min`, x.allowMenu && 'clic droit', x.allowSpell && 'correcteur anglais'].filter(Boolean);
   return h('tr', {},
     h('td', {}, h('a', { href: `#/copie/${x.id}` }, `${x.lastName} ${x.firstName}`)),
     h('td', {}, x.status !== 'submitted' && h('span', { class: `dot ${x.online ? 'on' : ''}` }), stateOf(x), h('small', {}, x.status === 'submitted' ? `à ${time(x.submittedAt)}` : x.online ? 'connecté' : 'déconnecté')),
     h('td', {}, x.level ? [badge(x.level), x.reasons.length > 0 && h('small', {}, x.reasons.join(', '))] : h('span', { class: 'muted' }, x.status === 'submitted' ? 'Copie vide' : 'Après la remise')),
     h('td', { class: 'num' }, num(x.words)), h('td', { class: 'num' }, num(x.incidents)),
-    h('td', {}, h('button', { onclick: extra, 'aria-label': `Temps ajouté pour ${who}` }, x.extraMinutes ? `+ ${x.extraMinutes} min` : 'Ajouter')),
+    h('td', {}, h('button', { onclick: () => settings(x, who, reload), 'aria-label': `Aménagements de ${who}` }, 'Régler'), given.length > 0 && h('small', {}, given.join(', '))),
     h('td', {}, x.status === 'submitted'
       ? h('button', { onclick: () => ask('Rouvrir cette copie ?', `${who} pourra de nouveau écrire jusqu’à l’heure de fin, après avoir rechargé sa page.`, 'Rouvrir', act('reopen')) }, 'Rouvrir')
       : x.takeover ? h('span', { class: 'muted' }, 'Changement autorisé 10 min')
@@ -188,11 +223,10 @@ function row(x, reload) {
 function reportBlock(x) {
   const m = x.report.metrics;
   const fact = (k, v) => h('div', {}, h('dt', {}, k), h('dd', {}, v));
-  const signals = [...x.report.signals];
-  for (const p of x.similar) signals.unshift({ level: 'review', title: `Passages communs avec la copie de ${p.name}`, detail: `${p.shared} suites de 7 mots identiques, soit ${Math.round(p.ratio * 100)} % de la plus courte des deux copies. Exemple : « ${p.excerpt} ».` });
+  const signals = x.report.signals;
   return [
     h('dl', { class: 'facts' }, fact('Mots', num(m.words)), fact('Temps de frappe', span(m.activeMs)), fact('Vitesse', `${m.charsPerMinute} car./min`),
-      fact('Texte supprimé', `${Math.round(m.deletionRatio * 100)} %`), fact('Pauses de plus de 5 s', num(m.longPauses)), fact('Hors de l’épreuve', span(m.absenceMs)), fact('Journal', x.intact ? 'Intègre' : 'Altéré')),
+      fact('Texte supprimé', `${Math.round(m.deletionRatio * 100)} %`), fact('Pauses de plus de 5 s', num(m.longPauses)), fact('Hors de l’épreuve', span(m.absenceMs)), fact('Corrections choisies', num(m.corrections)), fact('Journal', x.intact ? 'Intègre' : 'Altéré')),
     h('h2', {}, 'Signaux'),
     signals.length ? h('ul', { class: 'signals' }, signals.map((g) => h('li', {}, h('div', {}, badge(g.level)), h('div', {}, h('strong', {}, g.title), g.detail, g.at ? h('small', { class: 'muted' }, ` À ${timeS(g.at)}.`) : null))))
       : h('p', {}, 'Aucun signal particulier.'),
@@ -316,23 +350,14 @@ async function copyPage(id) {
     h('div', { class: 'top' },
       h('div', {}, h('h1', {}, `${x.lastName} ${x.firstName}`), h('p', { class: 'muted' }, `${stateOf(x)}${x.submittedAt ? ` à ${time(x.submittedAt)}` : ''}${x.chain ? `, reçu ${x.chain.slice(0, 12)}` : ''}`)),
       badge(x.level ?? x.report.level),
-      h('button', { class: 'noprint', onclick: () => print() }, 'Imprimer ou PDF'),
+      x.begunAt && pdfButton('Rapport et copie (PDF)', `/submissions/${id}/copie.pdf`),
+      x.begunAt && pdfButton('Rapport seul (PDF)', `/submissions/${id}/rapport.pdf`),
       h('button', { class: 'danger noprint', onclick: () => ask('Supprimer cette copie ?', 'Le texte, le journal et le rapport seront effacés définitivement.', 'Supprimer définitivement', async () => { await api(`/submissions/${id}`, 'DELETE'); location.hash = `#/epreuve/${exam.id}`; }) }, 'Supprimer')),
     x.status !== 'submitted' && h('p', { class: 'muted', style: 'margin-bottom:1rem' }, 'Copie en cours : le rapport est provisoire. Rechargez la page pour l’actualiser.'),
     h('div', { class: 'panel' }, reportBlock(x)),
     h('h2', {}, 'Chronologie'), h('div', { class: 'panel' }, chart(x, labels, scroll), h('details', { class: 'noprint' }, h('summary', {}, 'Liste des événements'), eventTable(x, labels))),
     player && h('div', { class: 'noprint' }, h('h2', {}, 'Relecture de la rédaction'), player.el),
     h('h2', {}, 'Copie'), h('div', { class: 'panel' }, h('div', { class: 'copy' }, x.text || 'Copie vide.')),
-  ];
-}
-
-async function printPage(id) {
-  const { exam, submissions } = await api(`/exams/${id}/print`);
-  return [
-    h('div', { class: 'top noprint' }, h('a', { href: `#/epreuve/${id}` }, '← Retour'), h('button', { class: 'primary', onclick: () => print() }, 'Imprimer ou enregistrer en PDF')),
-    submissions.length ? submissions.map((x) => h('article', { class: 'sheet' },
-      h('h1', {}, `${x.lastName} ${x.firstName}`), h('p', { class: 'muted' }, `${exam.name}, ${date(exam.startsAt)}. ${stateOf(x)}${x.submittedAt ? ` à ${time(x.submittedAt)}` : ''}.`),
-      h('h2', {}, 'Copie'), h('div', { class: 'copy' }, x.text || 'Copie vide.'), h('h2', {}, 'Rapport d’authenticité ', badge(x.level ?? x.report.level)), reportBlock(x))) : h('p', {}, 'Aucune copie à imprimer.'),
   ];
 }
 
@@ -361,7 +386,7 @@ async function route() {
   clearInterval(poll);
   const mine = ++view;
   const [, page, id] = location.hash.split('/');
-  const pages = { aide: helpPage, nouvelle: () => form(), modifier: () => form(id), epreuve: () => examPage(id), copie: () => copyPage(id), imprimer: () => printPage(id) };
+  const pages = { aide: helpPage, nouvelle: () => form(), modifier: () => form(id), epreuve: () => examPage(id), copie: () => copyPage(id) };
   try {
     const nodes = await (pages[page] ?? home)();
     if (mine !== view) return;
