@@ -122,6 +122,7 @@ function veil({ title, text = '', note = '', action = null, label = '', alert = 
   set($('veil-note'), note);
   set($('veil-error'), '');
   $('countdown').hidden = !countdown;
+  $('about').hidden = !['identity', 'waiting', 'ready', 'done'].includes(phase); // jamais pendant l'épreuve : le lien la suspendrait
   const b = $('veil-action');
   b.hidden = !action;
   b.textContent = label;

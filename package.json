@@ -1,6 +1,12 @@
 {
   "name": "anticheat",
-  "version": "1.0.0",
+  "version": "1.2.0",
+  "license": "AGPL-3.0-or-later",
+  "contributors": [
+    "Romain Bochet",
+    "Carole Delhorme"
+  ],
+  "repository": "github:rbochet/anticheat",
   "private": true,
   "type": "module",
   "engines": {
@@ -11,7 +17,7 @@
     "dev": "ADMIN_PASSWORD=motdepasse-local DATA_DIR=./data node --watch src/server.ts",
     "check": "tsc --noEmit",
     "test": "node --test \"test/*.test.ts\"",
-    "build:spell": "esbuild client/spell-worker.js --bundle --minify --format=iife --platform=browser --outfile=public/spell-worker.js && cp node_modules/dictionary-en/index.aff public/en-US.aff && cp node_modules/dictionary-en/index.dic public/en-US.dic && cp node_modules/dictionary-en/license public/en-US.license.txt && cp node_modules/dictionary-en-gb/index.aff public/en-GB.aff && cp node_modules/dictionary-en-gb/index.dic public/en-GB.dic && cp node_modules/dictionary-en-gb/license public/en-GB.license.txt"
+    "build:spell": "esbuild client/spell-worker.js --bundle --minify --format=iife --platform=browser --outfile=public/spell-worker.js && cp node_modules/dictionary-en/index.aff public/en-US.aff && cp node_modules/dictionary-en/index.dic public/en-US.dic && cp node_modules/dictionary-en/license public/en-US.license.txt && cp node_modules/dictionary-en-gb/index.aff public/en-GB.aff && cp node_modules/dictionary-en-gb/index.dic public/en-GB.dic && cp node_modules/dictionary-en-gb/license public/en-GB.license.txt && cp node_modules/nspell/license public/nspell.license.txt"
   },
   "dependencies": {
     "@fastify/cookie": "^11.0.0",

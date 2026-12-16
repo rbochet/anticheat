@@ -13,7 +13,9 @@ import { INCIDENT_LABELS, LATE_DELIVERY, MAX_CORRECTION, MAX_DELETE, MAX_INSERT,
 
 export interface Options { db: DatabaseSync; adminPassword: string; secureCookies: boolean; trustProxy: boolean; logger?: boolean }
 
-const PUBLIC = join(import.meta.dirname, '..', 'public');
+const ROOT = join(import.meta.dirname, '..');
+const PUBLIC = join(ROOT, 'public');
+const VERSION = (JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string }).version;
 const MIN = 60_000, DAY = 86_400_000;
 const SESSION_MS = 12 * 60 * MIN;
 const ONLINE_MS = 15_000;
@@ -38,8 +40,10 @@ export async function buildApp(opt: Options): Promise<FastifyInstance & { sweep:
 
   // Quelques fichiers fixes, chargés en mémoire : aucun chemin n'est construit à partir de l'URL.
   const types: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.aff': 'text/plain; charset=utf-8', '.dic': 'text/plain; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
-  const files = new Map(readdirSync(PUBLIC).filter((f) => extname(f) in types).map((f) => {
-    const body = readFileSync(join(PUBLIC, f));
+  const sources = [...readdirSync(PUBLIC).filter((f) => extname(f) in types).map((f) => [f, join(PUBLIC, f)] as const), ['LICENSE.txt', join(ROOT, 'LICENSE')] as const];
+  const files = new Map(sources.map(([f, path]) => {
+    let body = readFileSync(path);
+    if (f === 'version.html') body = Buffer.from(body.toString().replace('{{VERSION}}', VERSION));
     return [f, { body, gzip: gzipSync(body), type: types[extname(f)]!, etag: `"${sha256(body.toString()).slice(0, 20)}"` }] as const;
   }));
   const sendFile = (req: FastifyRequest, reply: FastifyReply, name: string) => {
@@ -81,14 +85,15 @@ export async function buildApp(opt: Options): Promise<FastifyInstance & { sweep:
   };
 
   // ======================= Pages =======================
-  app.get('/health', async () => { db.prepare('SELECT 1').get(); return { ok: true }; });
+  app.get('/health', async () => { db.prepare('SELECT 1').get(); return { ok: true, version: VERSION }; });
   app.get('/', (_q, r) => r.redirect('/admin'));
   app.get('/admin', (q, r) => sendFile(q, r, 'admin.html'));
   app.get('/aide', (q, r) => sendFile(q, r, 'aide.html'));
+  app.get('/version', (q, r) => sendFile(q, r, 'version.html'));
   app.get('/assets/:file', (q, r) => {
     const { file } = q.params as { file: string };
     // La documentation admin décrit les seuils de détection : elle n'est servie qu'une fois connecté.
-    if (file === 'admin-aide.html') throw new HttpError(404, 'not_found', 'Page introuvable.');
+    if (file === 'admin-aide.html' || file === 'version.html') throw new HttpError(404, 'not_found', 'Page introuvable.');
     return sendFile(q, r, file);
   });
   app.get('/e/:code', (q, r) => sendFile(q, r, 'exam.html'));

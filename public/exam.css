@@ -55,3 +55,4 @@ main { display: flex; min-height: 0; }
 #help[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .help-bar { display: flex; justify-content: flex-end; padding: .75rem 1rem; border-bottom: 1px solid var(--line); }
 #help-body { overflow: auto; padding: 1.5rem; user-select: none; -webkit-user-select: none; }
+#about { font-size: .875rem; color: var(--ink-2); }

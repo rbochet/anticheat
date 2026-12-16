@@ -104,10 +104,18 @@ L'admin est alors sur `http://localhost:3000/admin`, avec le mot de passe `motde
 | `src/pdf.ts` | Mise en page des PDF |
 | `public/` | Interfaces et documentations, sans étape de compilation |
 
+À chaque version, changez le numéro avec `npm version --no-git-tag-version` et complétez l'historique dans `public/version.html`.
+
 Si un seuil change, mettez à jour `public/admin-aide.html` et `public/aide.html`.
 
 ## Composants tiers
 
 - Dictionnaires anglais issus de [SCOWL](http://wordlist.sourceforge.net), licences dans `public/en-GB.license.txt` et `public/en-US.license.txt`.
-- [nspell](https://github.com/wooorm/nspell) (MIT), inclus dans `public/spell-worker.js`.
+- [nspell](https://github.com/wooorm/nspell) (MIT, `public/nspell.license.txt`), inclus dans `public/spell-worker.js`.
 - Polices [DejaVu](https://dejavu-fonts.github.io), intégrées aux PDF.
+
+## Licence
+
+Copyright © 2026 Romain Bochet, Carole Delhorme.
+
+Logiciel libre sous licence [GNU AGPL](LICENSE), version 3 ou ultérieure. Si vous modifiez Anticheat et le proposez en ligne, vous devez donner à ses utilisateurs accès au code source de votre version : adaptez alors le lien de `public/version.html`.

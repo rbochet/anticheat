@@ -1,6 +1,6 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
@@ -68,6 +68,16 @@ test('aide étudiante publique, documentation admin protégée', async () => {
   assert.equal((await app.inject('/assets/admin-aide.html')).statusCode, 404);
   assert.equal((await app.inject('/api/admin/aide')).statusCode, 401);
   assert.equal((await admin('GET', '/aide')).status, 200);
+});
+
+test('page de version à jour et licence accessible', async () => {
+  const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const page = (await app.inject('/version')).body;
+  assert.ok(page.includes(`<strong>${version}</strong>`));
+  assert.equal(/<h3>([\d.]+),/.exec(page)![1], version, 'historique à compléter');
+  assert.equal((await app.inject('/health')).json().version, version);
+  assert.match((await app.inject('/assets/LICENSE.txt')).body, /AFFERO GENERAL PUBLIC LICENSE/);
+  for (const [, href] of page.matchAll(/href="(\/[^"]+)"/g)) assert.equal((await app.inject(href!)).statusCode, 200, href);
 });
 
 test('avant l’heure : inscription possible, sujet et saisie fermés', async () => {

@@ -123,6 +123,7 @@ async function home() {
         h('tbody', {}, exams.map((e) => h('tr', {},
           h('td', {}, h('a', { href: `#/epreuve/${e.id}` }, e.name)), h('td', {}, date(e.startsAt)), h('td', {}, `${time(e.startsAt)} – ${time(e.endsAt)}`),
           h('td', {}, now < e.startsAt ? 'À venir' : now < e.endsAt ? 'En cours' : 'Terminée'), h('td', { class: 'num' }, `${e.submitted} / ${e.total}`)))))),
+    h('p', { class: 'muted', style: 'margin-top:2rem; font-size:.875rem' }, h('a', { href: '/version' }, 'Version, licence et code source')),
   ];
 }
 

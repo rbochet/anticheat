@@ -12,3 +12,6 @@
 .doc-page { background: var(--paper); }
 .doc-page .doc { max-width: 46rem; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
 @media print { .doc-page .doc { max-width: none; padding: 0; } .doc h2, .doc h3, .doc dt { break-after: avoid; } .doc tr { break-inside: avoid; } }
+.doc-foot { max-width: 46rem; margin: 0 auto; padding: 0 1.5rem 2rem; font-size: .875rem; }
+.doc-page .doc:has(+ .doc-foot) { padding-bottom: 2rem; }
+.doc a, .doc-foot a { color: var(--accent); }

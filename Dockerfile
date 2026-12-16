@@ -3,6 +3,7 @@ WORKDIR /app
 ENV NODE_ENV=production PORT=3000 DATA_DIR=/data TZ=Europe/Paris
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
+COPY LICENSE ./
 COPY src ./src
 COPY public ./public
 RUN mkdir /data && chown node:node /data
