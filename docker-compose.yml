@@ -1,0 +1,13 @@
+services:
+  anticheat:
+    build: .
+    restart: unless-stopped
+    environment:
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Définir ADMIN_PASSWORD}
+    volumes:
+      - anticheat-data:/data # copies et journaux : ne jamais supprimer ce volume
+    expose:
+      - "3000"
+
+volumes:
+  anticheat-data:

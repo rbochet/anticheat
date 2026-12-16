@@ -1,0 +1,14 @@
+.doc { line-height: 1.6; }
+.doc h1 { font-size: 1.75rem; line-height: 1.2; margin-bottom: .75rem; }
+.doc h2 { font-size: 1.25rem; margin: 2rem 0 .6rem; scroll-margin-top: 1rem; }
+.doc h3 { font-size: 1rem; margin: 1.25rem 0 .35rem; }
+.doc p + p { margin-top: .75rem; }
+.doc ul, .doc ol { margin: 0; padding-left: 1.4rem; display: grid; gap: .4rem; }
+.doc ul + p, .doc ol + p, .doc table + p, .doc .table + p { margin-top: .75rem; }
+.doc table { width: 100%; border-collapse: collapse; background: var(--paper); }
+.doc th, .doc td { text-align: left; vertical-align: top; padding: .55rem .75rem; border-bottom: 1px solid var(--line); white-space: normal; }
+.doc dt { font-weight: 650; margin-top: .9rem; }
+.doc dd { margin: .15rem 0 0; }
+.doc-page { background: var(--paper); }
+.doc-page .doc { max-width: 46rem; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+@media print { .doc-page .doc { max-width: none; padding: 0; } .doc h2, .doc h3, .doc dt { break-after: avoid; } .doc tr { break-inside: avoid; } }

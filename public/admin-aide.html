@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Documentation de l'administration</title></head>
+<body>
+<main id="guide">
+  <h1>Documentation</h1>
+  <p>Ce guide suit le déroulement d'une épreuve : préparation, surveillance, puis lecture des copies.</p>
+
+  <h2>Préparer l'épreuve</h2>
+  <ol>
+    <li>Cliquez sur « Créer une épreuve » et indiquez le nom, la date, l'heure de début et l'heure de fin.</li>
+    <li>Remplissez les <strong>consignes</strong>, visibles dès l'ouverture du lien, et le <strong>sujet</strong>, révélé seulement quand l'étudiant commence. Les deux sont facultatifs.</li>
+    <li>Choisissez la durée de conservation. Passé ce délai, l'épreuve et ses copies sont supprimées définitivement.</li>
+    <li>Copiez le lien de l'épreuve et transmettez-le aux étudiants.</li>
+  </ol>
+  <p>Les heures sont celles de votre ordinateur. Si l'heure de fin précède l'heure de début, l'épreuve se termine le lendemain.</p>
+  <p>Vous pouvez tout modifier ensuite, même en cours d'épreuve. Une nouvelle heure de fin s'applique à tous en quelques secondes. Un sujet modifié n'apparaît qu'après rechargement de la page.</p>
+
+  <h3>Message à envoyer aux étudiants</h3>
+  <div id="message"></div>
+
+  <h3>Épreuve blanche</h3>
+  <p>Organisez un essai de 15 minutes avant la première épreuve notée. Il révèle les ordinateurs incompatibles et montre à quoi ressemblent des rapports normaux dans votre groupe.</p>
+
+  <h2>Le jour de l'épreuve</h2>
+  <ul>
+    <li><strong>Connectez-vous avant l'arrivée des étudiants.</strong> La connexion dure 12 heures. Après 8 mots de passe erronés depuis le même réseau, toute nouvelle connexion y est bloquée pendant 15 minutes.</li>
+    <li><strong>Comparez les inscrits aux présents.</strong> Il n'y a pas de code personnel : un étudiant peut saisir le nom d'un autre.</li>
+    <li><strong>Surveillez la salle.</strong> Un téléphone ou un second ordinateur est invisible pour l'outil.</li>
+    <li>Prévoyez du papier et, si possible, un ordinateur de secours.</li>
+  </ul>
+  <p>La page de l'épreuve se met à jour toutes les 4 secondes. Un point vert signale un étudiant connecté. La colonne « Incidents » compte les sorties et les actions bloquées ; un nombre faible est banal.</p>
+
+  <h3>Résoudre un problème</h3>
+  <table>
+    <thead><tr><th>Situation</th><th>Que faire</th></tr></thead>
+    <tbody>
+      <tr><td>Ordinateur en panne</td><td>Cliquez sur « Changer de poste ». Dans les 10 minutes, l'étudiant ouvre le lien sur un autre ordinateur et saisit exactement le même nom. Il retrouve le texte déjà reçu par le serveur.</td></tr>
+      <tr><td>« Une copie existe déjà à ce nom »</td><td>Vérifiez l'identité. Pour un homonyme, faites ajouter un deuxième prénom. Si quelqu'un d'autre a pris le nom, utilisez « Changer de poste » : l'autre ordinateur est déconnecté.</td></tr>
+      <tr><td>Tiers-temps</td><td>Dans « Temps ajouté », indiquez les minutes supplémentaires : 60 pour une épreuve de 3 heures. À faire avant ou pendant l'épreuve.</td></tr>
+      <tr><td>Copie rendue par erreur</td><td>Cliquez sur « Rouvrir », puis faites recharger la page à l'étudiant. Si l'heure de fin est passée, ajoutez d'abord du temps.</td></tr>
+      <tr><td>Coupure du réseau</td><td>Les étudiants continuent à écrire sans fermer la page. Les frappes faites avant la fin sont acceptées jusqu'à 30 minutes après.</td></tr>
+      <tr><td>Étudiant « déconnecté »</td><td>Le serveur n'a rien reçu depuis 15 secondes : réseau coupé, ordinateur en veille ou page fermée. Allez voir.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Après l'épreuve</h2>
+  <p>Les copies encore ouvertes sont closes automatiquement à l'heure de fin. Attendez que les étudiants aient vu le message de confirmation avant de les laisser partir.</p>
+  <p>Cliquez sur un nom pour ouvrir la copie, son rapport et sa relecture. « Exporter en CSV » produit un tableau avec les textes et les niveaux. « Imprimer ou PDF » réunit toutes les copies et leurs rapports.</p>
+
+  <h2>Lire un rapport</h2>
+  <table>
+    <thead><tr><th>Niveau</th><th>Sens</th></tr></thead>
+    <tbody>
+      <tr><td><span class="level ok">✓ Rien à signaler</span></td><td>Aucun indice notable. Ce n'est pas une garantie d'absence de fraude.</td></tr>
+      <tr><td><span class="level review">! À vérifier</span></td><td>Un comportement peut s'expliquer par une fraude ou par une cause ordinaire. Ouvrez la copie.</td></tr>
+      <tr><td><span class="level strong">✕ Anomalie forte</span></td><td>Les données s'accordent mal avec une frappe normale, ou l'absence dépasse 5 minutes. Examinez la copie en priorité.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Les signaux</h3>
+  <table>
+    <thead><tr><th>Signal</th><th>Déclenchement</th><th>Explication innocente possible</th></tr></thead>
+    <tbody>
+      <tr><td>Vitesse impossible ou exceptionnelle</td><td>50 frappes de suite à plus de 12 caractères par seconde ; anomalie forte au-delà de 18</td><td>Dactylographe hors norme, pour le premier seuil</td></tr>
+      <tr><td>Rythme trop régulier</td><td>Intervalles presque identiques sur 100 frappes</td><td>Très rare</td></tr>
+      <tr><td>Saisie sans touche enfoncée</td><td>Au moins 20 ajouts sans touche du clavier</td><td>Clavier virtuel ou outil d'assistance</td></tr>
+      <tr><td>Profil proche d'une recopie</td><td>Au moins 600 caractères, écrits d'une traite, presque sans pause ni correction</td><td>Brouillon préparé sur papier, frappe très assurée</td></tr>
+      <tr><td>Long passage fluide après une absence</td><td>300 caractères presque sans correction après au moins 15 secondes hors de l'épreuve</td><td>Réflexion mûrie pendant une interruption</td></tr>
+      <tr><td>Changement durable de rythme</td><td>Environ 800 frappes nettement plus lentes ou plus rapides que le reste</td><td>Fatigue, fin d'épreuve précipitée</td></tr>
+      <tr><td>Sorties de l'épreuve</td><td>3 sorties, ou une de plus de 10 secondes ; anomalie forte au-delà de 5 minutes au total</td><td>Notification, mise à jour, mise en veille, changement de poste</td></tr>
+      <tr><td>Collage ou glisser-déposer bloqué</td><td>3 tentatives, ou une de 100 caractères et plus</td><td>Réflexe pour déplacer son propre texte</td></tr>
+      <tr><td>Insertion en bloc, script ou texte modifié hors clavier</td><td>3 fois, ou une de 30 caractères et plus. Rien n'est conservé.</td><td>Correcteur ou autre extension du navigateur</td></tr>
+      <tr><td>Plusieurs écrans détectés</td><td>Second écran branché. Chrome et Edge seulement.</td><td>Écran resté branché par oubli</td></tr>
+      <tr><td>Frappes reçues en retard ou après la fin</td><td>Retard de plus de 10 minutes, ou envoi plus d'une minute après la fin</td><td>Wi-Fi de la salle : regardez si les voisins sont touchés</td></tr>
+      <tr><td>Modification refusée, horodatage incohérent</td><td>Données que la page normale n'envoie pas. Toujours en anomalie forte.</td><td>Très rare ; incident technique possible</td></tr>
+      <tr><td>Passages communs avec une autre copie</td><td>Au moins 10 suites de 7 mots identiques, hors sujet et consignes</td><td>Citation, définition du cours</td></tr>
+    </tbody>
+  </table>
+  <p>Ces seuils sont des réglages de départ, établis sur des frappes simulées.</p>
+
+  <h3>La chronologie et la relecture</h3>
+  <p>La courbe montre la longueur du texte au fil du temps. Les bandes grises sont les sorties de l'épreuve et les losanges rouges les incidents. Cliquez sur la courbe pour voir le texte à cet instant.</p>
+  <p>La relecture rejoue la rédaction. Une rédaction personnelle avance en général par à-coups, avec des retours et des reformulations. Une recopie progresse plutôt de façon linéaire. Les pauses y sont ramenées à 2 secondes.</p>
+  <p>« Journal : intègre » signifie que le texte correspond exactement aux frappes enregistrées. « Altéré » signifie que les données ont changé après leur enregistrement : la copie ne peut plus servir de preuve.</p>
+
+  <h3>En cas de soupçon</h3>
+  <ol>
+    <li>Regardez la relecture autour du signal.</li>
+    <li>Cherchez une cause ordinaire dans la colonne de droite ci-dessus.</li>
+    <li>Échangez avec l'étudiant, par exemple en lui faisant expliquer son texte à l'oral.</li>
+    <li>Suivez la procédure de votre établissement. Le rapport ne suffit pas à fonder une sanction.</li>
+  </ol>
+
+  <h2>Ce que l'outil ne peut pas voir</h2>
+  <ul>
+    <li>Un téléphone, une oreillette ou un second ordinateur.</li>
+    <li>Une antisèche papier ou un voisin qui dicte.</li>
+    <li>Un texte lu ailleurs et retapé en imitant une rédaction naturelle.</li>
+    <li>L'identité de la personne au clavier.</li>
+  </ul>
+
+  <h2>Données personnelles</h2>
+  <ul>
+    <li>Informez les étudiants avant l'épreuve. L'aide qui leur est destinée décrit ce qui est enregistré.</li>
+    <li>Consultez le délégué à la protection des données de votre établissement avant la première utilisation.</li>
+    <li>Proposez un aménagement aux étudiants qui utilisent un outil d'assistance : leur profil de frappe peut être atypique.</li>
+    <li>Les boutons « Supprimer » effacent définitivement une copie ou une épreuve. Les fichiers CSV et PDF déjà exportés restent sous votre responsabilité.</li>
+  </ul>
+</main>
+</body>
+</html>

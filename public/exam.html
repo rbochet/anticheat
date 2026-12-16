@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Épreuve</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/assets/base.css">
+<link rel="stylesheet" href="/assets/doc.css">
+<link rel="stylesheet" href="/assets/exam.css">
+<script type="module" src="/assets/exam.js"></script>
+</head>
+<body>
+<header>
+  <div class="title"><h1 id="exam-name">Épreuve</h1><p id="exam-when" class="muted"></p></div>
+  <form id="identity" autocomplete="off">
+    <label>Nom <input id="last" maxlength="80" required autocomplete="off" spellcheck="false" disabled></label>
+    <label>Prénom <input id="first" maxlength="80" required autocomplete="off" spellcheck="false" disabled></label>
+    <button id="save-name" class="primary" disabled>Valider</button>
+  </form>
+  <div id="status" hidden>
+    <span id="words">0 mot</span>
+    <span id="sync" role="status">Enregistré</span>
+    <span id="timer" title="Temps restant"></span>
+    <button id="submit" type="button">Rendre ma copie</button>
+  </div>
+  <button id="help-open" type="button">Aide</button>
+</header>
+<main>
+  <aside id="subject" hidden><h2>Sujet</h2><div id="subject-text"></div></aside>
+  <div id="sheet">
+    <textarea id="text" aria-label="Votre copie" disabled readonly spellcheck="false" autocomplete="off" autocorrect="off"
+      autocapitalize="off" writingsuggestions="false" data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false" data-lt-active="false"></textarea>
+    <section id="veil" aria-live="polite">
+      <div class="card">
+        <h2 id="veil-title">Chargement…</h2>
+        <p id="countdown" hidden></p>
+        <p id="veil-text"></p>
+        <p id="veil-error" class="error" role="alert"></p>
+        <button id="veil-action" class="primary" type="button" hidden></button>
+        <p id="veil-note" class="muted"></p>
+      </div>
+    </section>
+  </div>
+</main>
+<div id="toast" role="status" hidden></div>
+<dialog id="confirm" aria-labelledby="confirm-title">
+  <h2 id="confirm-title">Rendre votre copie ?</h2>
+  <p>Vous ne pourrez plus la modifier. <span id="confirm-words"></span></p>
+  <p id="confirm-error" class="error" role="alert"></p>
+  <div class="actions"><button id="confirm-no" type="button">Continuer à écrire</button><button id="confirm-yes" class="primary" type="button">Rendre ma copie</button></div>
+</dialog>
+<dialog id="help" aria-label="Aide">
+  <div class="help-bar"><button id="help-close" class="primary" type="button">Fermer l’aide</button></div>
+  <div id="help-body" class="doc" tabindex="0"></div>
+</dialog>
+</body>
+</html>
