@@ -116,6 +116,6 @@ Si un seuil change, mettez à jour `public/admin-aide.html` et `public/aide.html
 
 ## Licence
 
-Copyright © 2026 Romain Bochet, Carole Delhorme.
+Copyright © 2026 Romain Bochet.
 
 Logiciel libre sous licence [GNU AGPL](LICENSE), version 3 ou ultérieure. Si vous modifiez Anticheat et le proposez en ligne, vous devez donner à ses utilisateurs accès au code source de votre version : adaptez alors le lien de `public/version.html`.

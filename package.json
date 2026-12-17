@@ -2,10 +2,7 @@
   "name": "anticheat",
   "version": "1.2.0",
   "license": "AGPL-3.0-or-later",
-  "contributors": [
-    "Romain Bochet",
-    "Carole Delhorme"
-  ],
+  "author": "Romain Bochet",
   "repository": "github:rbochet/anticheat",
   "private": true,
   "type": "module",
